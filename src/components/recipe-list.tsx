@@ -8,8 +8,9 @@ interface RecipeListProps {
 export function RecipeList({ recipes }: RecipeListProps) {
   if (!recipes || recipes.length === 0) {
     return (
-      <div className="text-center text-muted-foreground">
-        <p>No recipes could be generated with the provided ingredients.</p>
+      <div className="text-center text-muted-foreground py-10 px-6 rounded-lg bg-card border-2 border-dashed">
+        <h3 className="text-lg font-medium text-foreground">No recipes match your filters.</h3>
+        <p className="mt-2 text-sm">Try adjusting your filter criteria.</p>
       </div>
     );
   }

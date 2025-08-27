@@ -1,17 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { GenerateRecipesOutput } from '@/ai/flows/generate-recipes';
 import { RecipeForm } from '@/components/recipe-form';
 import { RecipeList } from '@/components/recipe-list';
 import { handleGenerateRecipes } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { ChefHat, Sparkles } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { RecipeFilters } from '@/components/recipe-filters';
+import type { Filters } from '@/components/recipe-filters';
 
 export function RecipeGenerator() {
   const [recipes, setRecipes] = useState<GenerateRecipesOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [filters, setFilters] = useState<Filters>({
+    cookingTime: 'all',
+    difficulty: 'all',
+    dietaryRestrictions: 'all',
+  });
   const { toast } = useToast();
 
   const handleSubmit = async (data: {
@@ -20,6 +26,11 @@ export function RecipeGenerator() {
   }) => {
     setIsLoading(true);
     setRecipes(null);
+    setFilters({
+      cookingTime: 'all',
+      difficulty: 'all',
+      dietaryRestrictions: 'all',
+    });
     const result = await handleGenerateRecipes(data);
     setIsLoading(false);
 
@@ -33,6 +44,53 @@ export function RecipeGenerator() {
       setRecipes(result.data);
     }
   };
+
+  const filteredRecipes = useMemo(() => {
+    if (!recipes) return [];
+
+    return recipes.recipes.filter((recipe) => {
+      // Cooking Time Filter
+      if (filters.cookingTime !== 'all') {
+        const time = parseInt(recipe.cookingTime);
+        if (
+          (filters.cookingTime === '<30' && time >= 30) ||
+          (filters.cookingTime === '30-60' && (time < 30 || time > 60)) ||
+          (filters.cookingTime === '>60' && time <= 60)
+        ) {
+          return false;
+        }
+      }
+
+      // Difficulty Filter
+      if (
+        filters.difficulty !== 'all' &&
+        recipe.difficulty !== filters.difficulty
+      ) {
+        return false;
+      }
+
+      // Dietary Restrictions Filter
+      if (
+        filters.dietaryRestrictions !== 'all' &&
+        !recipe.dietaryRestrictions?.includes(filters.dietaryRestrictions)
+      ) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [recipes, filters]);
+
+  const allDietaryOptions = useMemo(() => {
+    if (!recipes) return [];
+    const allOptions = new Set<string>();
+    recipes.recipes.forEach((recipe) => {
+      recipe.dietaryRestrictions?.forEach((restriction) => {
+        allOptions.add(restriction);
+      });
+    });
+    return Array.from(allOptions);
+  }, [recipes]);
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8 sm:py-12">
@@ -51,6 +109,16 @@ export function RecipeGenerator() {
       <section className="mb-12">
         <RecipeForm onSubmit={handleSubmit} isLoading={isLoading} />
       </section>
+
+      {recipes && !isLoading && (
+        <section className="mb-8">
+          <RecipeFilters
+            filters={filters}
+            onFilterChange={setFilters}
+            dietaryOptions={allDietaryOptions}
+          />
+        </section>
+      )}
 
       <section>
         {isLoading && (
@@ -71,8 +139,8 @@ export function RecipeGenerator() {
             </p>
           </div>
         )}
-        
-        {recipes && <RecipeList recipes={recipes.recipes} />}
+
+        {recipes && <RecipeList recipes={filteredRecipes} />}
       </section>
     </div>
   );

@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -13,7 +14,13 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
-import { Leaf, HeartPulse, ListOrdered } from 'lucide-react';
+import {
+  Leaf,
+  HeartPulse,
+  ListOrdered,
+  Clock,
+  BarChart,
+} from 'lucide-react';
 
 interface RecipeCardProps {
   recipe: GenerateRecipesOutput['recipes'][0];
@@ -68,6 +75,16 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
           </AccordionItem>
         </Accordion>
       </CardContent>
+      <CardFooter className="flex-col sm:flex-row gap-4 items-start sm:items-center text-sm text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <Clock className="w-4 h-4" />
+          <span>{recipe.cookingTime}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <BarChart className="w-4 h-4" />
+          <span>{recipe.difficulty}</span>
+        </div>
+      </CardFooter>
     </Card>
   );
 }

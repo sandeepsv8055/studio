@@ -22,6 +22,9 @@ const RecipeSchema = z.object({
   ingredients: z.array(z.string()).describe('A list of ingredients required for the recipe.'),
   instructions: z.string().describe('Step-by-step instructions for preparing the recipe.'),
   nutritionalInfo: z.string().optional().describe('Nutritional information for the recipe, e.g., calories, protein.'),
+  cookingTime: z.string().describe('The estimated cooking time in minutes (e.g., "30 minutes").'),
+  difficulty: z.enum(['Easy', 'Medium', 'Hard']).describe('The difficulty level of the recipe.'),
+  dietaryRestrictions: z.array(z.string()).optional().describe('A list of dietary restrictions this recipe adheres to, e.g., "gluten-free", "vegetarian".'),
 });
 
 const GenerateRecipesOutputSchema = z.object({
@@ -42,7 +45,14 @@ const prompt = ai.definePrompt({
 Ingredients: {{{ingredients}}}
 Dietary Preferences: {{{dietaryPreferences}}}
 
-Please provide multiple recipe suggestions with detailed instructions and nutritional information.
+For each recipe, please provide:
+1. A name.
+2. The list of ingredients.
+3. Step-by-step instructions.
+4. Nutritional information.
+5. Estimated cooking time in minutes (e.g., "30 minutes").
+6. A difficulty level ('Easy', 'Medium', or 'Hard').
+7. A list of any applicable dietary restrictions (e.g., "gluten-free", "vegetarian").
 
 Output the recipes in JSON format.`, 
 });
