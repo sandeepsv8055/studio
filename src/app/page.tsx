@@ -1,3 +1,9 @@
+import { RecipeGenerator } from '@/components/recipe-generator';
+
 export default function Home() {
-  return <></>;
+  return (
+    <main>
+      <RecipeGenerator />
+    </main>
+  );
 }
