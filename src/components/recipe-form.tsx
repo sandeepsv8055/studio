@@ -28,7 +28,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Upload, Sparkles } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { useState, useRef } from 'react';
+import Image from 'next/image';
+import { handleRecognizeIngredients } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
   ingredients: z
@@ -45,6 +50,11 @@ interface RecipeFormProps {
 }
 
 export function RecipeForm({ onSubmit, isLoading }: RecipeFormProps) {
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isRecognizing, setIsRecognizing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -53,6 +63,34 @@ export function RecipeForm({ onSubmit, isLoading }: RecipeFormProps) {
     },
   });
 
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const dataUri = reader.result as string;
+        setImagePreview(dataUri);
+        setIsRecognizing(true);
+        form.setValue('ingredients', 'Recognizing ingredients from image...');
+
+        const result = await handleRecognizeIngredients({ photoDataUri: dataUri });
+        setIsRecognizing(false);
+
+        if (result.error) {
+          toast({
+            variant: 'destructive',
+            title: 'Image Recognition Failed',
+            description: result.error,
+          });
+          form.setValue('ingredients', '');
+        } else if (result.data) {
+          form.setValue('ingredients', result.data.ingredients);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   return (
     <Card className="shadow-lg border-none bg-card/80 backdrop-blur-sm">
       <CardHeader>
@@ -60,30 +98,79 @@ export function RecipeForm({ onSubmit, isLoading }: RecipeFormProps) {
           Discover Your Next Meal
         </CardTitle>
         <CardDescription>
-          Tell us what you have, and we'll suggest some recipes.
+          Tell us what you have, or upload a photo of your ingredients.
         </CardDescription>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <CardContent className="space-y-6">
-            <FormField
-              control={form.control}
-              name="ingredients"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Available Ingredients</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="e.g., chicken breast, tomatoes, garlic, onion, olive oil"
-                      className="resize-none"
-                      rows={4}
-                      {...field}
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex-1 space-y-2">
+                <FormField
+                  control={form.control}
+                  name="ingredients"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Available Ingredients</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="e.g., chicken breast, tomatoes, garlic, onion, olive oil"
+                          className="resize-none"
+                          rows={6}
+                          {...field}
+                          disabled={isRecognizing}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="w-full sm:w-56 flex flex-col items-center gap-2">
+                <div className="w-full h-32 rounded-md border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden">
+                  {isRecognizing ? (
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                      <Sparkles className="w-8 h-8 animate-pulse text-primary" />
+                      <span className="text-xs">Scanning...</span>
+                    </div>
+                  ) : imagePreview ? (
+                    <Image
+                      src={imagePreview}
+                      alt="Ingredients preview"
+                      width={224}
+                      height={128}
+                      className="object-cover w-full h-full"
                     />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                  ) : (
+                    <div className="text-center text-muted-foreground p-2">
+                      <Upload className="w-8 h-8 mx-auto" />
+                      <p className="text-xs mt-1">
+                        Upload a photo of your ingredients
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="hidden"
+                  ref={fileInputRef}
+                  disabled={isLoading || isRecognizing}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isLoading || isRecognizing}
+                  className="w-full"
+                >
+                  <Upload className="mr-2" />
+                  Upload Image
+                </Button>
+              </div>
+            </div>
+
             <FormField
               control={form.control}
               name="dietaryPreferences"
@@ -93,7 +180,7 @@ export function RecipeForm({ onSubmit, isLoading }: RecipeFormProps) {
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
-                    disabled={isLoading}
+                    disabled={isLoading || isRecognizing}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -113,7 +200,7 @@ export function RecipeForm({ onSubmit, isLoading }: RecipeFormProps) {
             />
           </CardContent>
           <CardFooter>
-            <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
+            <Button type="submit" disabled={isLoading || isRecognizing} className="w-full sm:w-auto">
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
